@@ -1,0 +1,356 @@
+diff --git a/NotchWidgets/Config/App-Info.plist b/NotchWidgets/Config/App-Info.plist
+index 469ceb8..6c9d649 100644
+--- a/NotchWidgets/Config/App-Info.plist
++++ b/NotchWidgets/Config/App-Info.plist
+@@ -14,6 +14,8 @@
+   <key>NSAppleEventsUsageDescription</key><string>NotchWidgets muestra la canción que suena en Música y te deja pausarla o cambiarla desde el notch.</string>
+   <key>NSCalendarsFullAccessUsageDescription</key><string>NotchWidgets muestra tus eventos de hoy en el widget Agenda del escritorio.</string>
+   <key>NSRemindersFullAccessUsageDescription</key><string>NotchWidgets muestra tus recordatorios de hoy en el widget Agenda del escritorio.</string>
++  <key>NSLocalNetworkUsageDescription</key><string>NotchWidgets deja que tu iPad controle la música de este Mac por el wifi.</string>
++  <key>NSBonjourServices</key><array><string>_notchcontrol._tcp</string></array>
+   <key>NSHighResolutionCapable</key><true/>
+   <key>NWAppGroup</key><string>$(NW_APP_GROUP)</string>
+   <key>CFBundleURLTypes</key>
+diff --git a/NotchWidgets/Sources/App.swift b/NotchWidgets/Sources/App.swift
+index bbb6368..9eaeade 100644
+--- a/NotchWidgets/Sources/App.swift
++++ b/NotchWidgets/Sources/App.swift
+@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+     private var lockScreen: LockScreenController!
+     private var desktopWidgets: DesktopWidgets!
+     private var desk: DeskController!
++    private var remoto: ControlRemoto!
+     /// Abierto desde un widget de escritorio: no se cierra hasta que el ratón entre y salga, o se
+     /// haga clic en otro sitio.
+     private var pinnedOpen = false
+@@ -154,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+ 
+         desktopWidgets = DesktopWidgets(music: musicModel)
+         desk = DeskController(music: musicModel)
++        remoto = ControlRemoto(music: musicModel)
+         AutomationRelay.isEnabled = true
+         // Prueba: `--simular-rechazo` finge que macOS negó el permiso de Música, para ver el relevo.
+         if CommandLine.arguments.contains("--simular-rechazo") {
+@@ -573,6 +575,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         cover.target = self
+         cover.tag = 3
+         menu.addItem(cover)
++        let remote = NSMenuItem(title: "Control desde el iPad", action: #selector(toggleRemote), keyEquivalent: "")
++        remote.target = self
++        remote.tag = 5
++        menu.addItem(remote)
+         menu.addItem(.separator())
+         menu.addItem(NSMenuItem(title: "Salir", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+         statusItem.menu = menu
+@@ -583,6 +589,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
+         if !WallpaperSwap.isEnabled { WallpaperSwap.restoreIfNeeded() }
+     }
+ 
++    @objc private func toggleRemote() { remoto?.alternar() }
++
+     @objc private func toggleLockScreen() {
+         LockScreenController.isEnabled.toggle()
+         lockScreen.update()
+@@ -609,6 +617,8 @@ extension AppDelegate: NSMenuDelegate {
+         menu.item(withTag: 1)?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+         menu.item(withTag: 2)?.state = LockScreenController.isEnabled ? .on : .off
+         menu.item(withTag: 3)?.state = WallpaperSwap.isEnabled ? .on : .off
++        menu.item(withTag: 5)?.state = ControlRemoto.isEnabled ? .on : .off
++        menu.item(withTag: 5)?.title = remoto?.titulo ?? "Control desde el iPad"
+     }
+ }
+ 
+diff --git a/NotchWidgets/Sources/ControlRemoto.swift b/NotchWidgets/Sources/ControlRemoto.swift
+new file mode 100644
+index 0000000..9a765d3
+--- /dev/null
++++ b/NotchWidgets/Sources/ControlRemoto.swift
+@@ -0,0 +1,181 @@
++import AppKit
++import Combine
++import Network
++
++/// Deja que el iPad (la app Ambient) vea y controle la música de este Mac por el wifi.
++///
++/// Apagado de fábrica: se activa en el menú de la barra. La conexión va cifrada y solo entra quien
++/// tenga el código. Desde el iPad solo se pueden dar las órdenes de música de `Orden`.
++@MainActor
++final class ControlRemoto {
++    static var isEnabled: Bool {
++        get { UserDefaults.standard.bool(forKey: "controlRemoto") }
++        set { UserDefaults.standard.set(newValue, forKey: "controlRemoto") }
++    }
++    private static var codigo: String {
++        if let c = UserDefaults.standard.string(forKey: "controlRemotoCodigo") { return c }
++        let c = Enlace.codigoNuevo()
++        UserDefaults.standard.set(c, forKey: "controlRemotoCodigo")
++        return c
++    }
++
++    private let music: MusicModel
++    private var puerta: NWListener?
++    private var clientes: [ObjectIdentifier: NWConnection] = [:]
++    private var avisos: Set<AnyCancellable> = []
++    private var ultimo: EstadoMac?
++    private var medido = Date()
++    private var ultimaPortada = -1
++    private var cancion = ""
++
++    init(music: MusicModel) {
++        self.music = music
++        if Self.isEnabled { abrir() }
++    }
++
++    // MARK: - Menú
++
++    var titulo: String { Self.isEnabled ? "Control desde el iPad: \(Enlace.legible(Self.codigo))" : "Control desde el iPad" }
++
++    func alternar() {
++        if !Self.isEnabled { Self.isEnabled = true; abrir() }
++        NSApp.activate(ignoringOtherApps: true)
++        let a = NSAlert()
++        a.messageText = "Código: \(Enlace.legible(Self.codigo))"
++        a.informativeText = clientes.isEmpty
++            ? "Escríbelo en Ambient, en Ajustes. El iPad y el Mac deben estar en el mismo wifi."
++            : "Hay un iPad conectado."
++        a.addButton(withTitle: "Listo"); a.addButton(withTitle: "Desactivar"); a.addButton(withTitle: "Cambiar código")
++        switch a.runModal() {
++        case .alertSecondButtonReturn: Self.isEnabled = false; cerrar()
++        case .alertThirdButtonReturn:
++            UserDefaults.standard.removeObject(forKey: "controlRemotoCodigo")
++            cerrar(); abrir(); alternar()
++        default: break
++        }
++    }
++
++    // MARK: - Conexión
++
++    private func abrir() {
++        guard puerta == nil, let l = try? NWListener(using: Enlace.parametros(codigo: Self.codigo)) else { return }
++        l.service = NWListener.Service(name: Host.current().localizedName, type: Enlace.servicio)
++        l.newConnectionHandler = { [weak self] c in MainActor.assumeIsolated { self?.llego(c) } }
++        l.stateUpdateHandler = { [weak self] s in
++            MainActor.assumeIsolated {
++                guard let self, self.puerta === l, case .failed = s else { return }
++                self.cerrar()
++                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
++                    MainActor.assumeIsolated { if Self.isEnabled { self.abrir() } }
++                }
++            }
++        }
++        l.start(queue: .main)
++        puerta = l
++        // Cualquier cambio de la música, agrupado: así una canción nueva es un solo mensaje.
++        music.objectWillChange.merge(with: music.extras.objectWillChange)
++            .debounce(for: .milliseconds(120), scheduler: DispatchQueue.main)
++            .sink { [weak self] _ in MainActor.assumeIsolated { self?.avisar() } }
++            .store(in: &avisos)
++    }
++
++    private func cerrar() {
++        avisos.removeAll()
++        puerta?.cancel(); puerta = nil
++        clientes.values.forEach { $0.cancel() }
++        clientes.removeAll()
++    }
++
++    private func llego(_ c: NWConnection) {
++        guard clientes.count < 4 else { c.cancel(); return }
++        let id = ObjectIdentifier(c)
++        clientes[id] = c
++        c.stateUpdateHandler = { [weak self] s in
++            MainActor.assumeIsolated {
++                guard let self else { return }
++                switch s {
++                case .ready:
++                    Enlace.enviar(.estado(self.estado()), por: c)
++                    Enlace.enviar(self.portada(), por: c)
++                    Enlace.recibir(de: c) { m in
++                        DispatchQueue.main.async { MainActor.assumeIsolated { if case .orden(let o) = m { self.cumplir(o) } } }
++                    }
++                    self.music.refresh(); self.music.extras.refresh(); self.music.extras.loadPlaylists()
++                case .failed, .cancelled:
++                    self.clientes[id] = nil
++                    c.cancel()
++                default: break
++                }
++            }
++        }
++        c.start(queue: .main)
++    }
++
++    private func avisar() {
++        guard !clientes.isEmpty else { return }
++        if music.trackKey != cancion {
++            cancion = music.trackKey
++            music.extras.refresh()
++            if music.extras.playlists.isEmpty { music.extras.loadPlaylists() }
++        }
++        let e = estado()
++        // El avance lo calcula el iPad: solo se manda si algo cambió o si hubo un salto.
++        var igual = e; igual.posicion = ultimo?.posicion ?? 0
++        if igual != ultimo || abs(e.posicion - esperada()) > 1.5 {
++            ultimo = e; medido = Date()
++            clientes.values.forEach { Enlace.enviar(.estado(e), por: $0) }
++        }
++        if music.artworkID != ultimaPortada {
++            ultimaPortada = music.artworkID
++            let p = portada()
++            clientes.values.forEach { Enlace.enviar(p, por: $0) }
++        }
++    }
++
++    private func esperada() -> Double {
++        guard let u = ultimo else { return -100 }
++        return u.posicion + (u.sonando ? Date().timeIntervalSince(medido) : 0)
++    }
++
++    private func estado() -> EstadoMac {
++        EstadoMac(titulo: music.title, artista: music.artist, album: music.album, sonando: music.isPlaying,
++                  posicion: music.position(), duracion: music.duration, volumen: music.extras.volume,
++                  favorita: music.extras.favorited, aleatorio: music.extras.shuffle,
++                  repetir: music.extras.repeatMode == .off ? "off" : music.extras.repeatMode == .all ? "all" : "one",
++                  portada: music.artworkID, playlists: music.extras.playlists,
++                  musicaAbierta: music.isMusicRunning, faltaPermiso: music.needsPermission)
++    }
++
++    private func portada() -> Mensaje {
++        var jpeg: Data?
++        if let cg = music.artwork?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
++            jpeg = NSBitmapImageRep(cgImage: cg).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
++        }
++        return .portada(id: music.artworkID, jpeg: jpeg)
++    }
++
++    // MARK: - Órdenes del iPad
++
++    private func cumplir(_ o: Orden) {
++        switch o {
++        case .reproducirPausar: music.playPause()
++        case .siguiente: music.next()
++        case .anterior: music.previous()
++        case .saltar(let s): if s.isFinite { music.seek(to: s) }
++        case .volumen(let v): if v.isFinite { music.extras.setVolume(v) }
++        case .favorita: music.extras.toggleFavorite()
++        case .aleatorio: music.extras.toggleShuffle()
++        case .repetir: music.extras.cycleRepeat()
++        case .playlist(let n): music.extras.play(playlist: n)
++        case .abrirMusica:
++            music.openMusic()
++            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
++                MainActor.assumeIsolated {
++                    guard let self else { return }
++                    self.music.refresh(); self.music.extras.refresh(); self.music.extras.loadPlaylists()
++                    self.avisar()
++                }
++            }
++        }
++    }
++}
+diff --git a/NotchWidgets/Sources/Enlace.swift b/NotchWidgets/Sources/Enlace.swift
+new file mode 100644
+index 0000000..2935489
+--- /dev/null
++++ b/NotchWidgets/Sources/Enlace.swift
+@@ -0,0 +1,86 @@
++import CryptoKit
++import Foundation
++import Network
++
++// Lo que se dicen el iPad (Ambient) y el Mac (NotchWidgets).
++// Este archivo es idéntico en los dos proyectos: si cambias uno, copia el otro.
++
++/// Lo que suena en el Mac.
++struct EstadoMac: Codable, Equatable, Sendable {
++    var titulo = "", artista = "", album = ""
++    var sonando = false
++    var posicion = 0.0, duracion = 0.0
++    var volumen = 0.5
++    var favorita = false, aleatorio = false
++    var repetir = "off"            // off, all, one
++    var portada = 0                // cambia con cada portada
++    var playlists: [String] = []
++    var musicaAbierta = false
++    var faltaPermiso = false
++}
++
++enum Orden: Codable, Equatable, Sendable {
++    case reproducirPausar, siguiente, anterior
++    case saltar(Double), volumen(Double)
++    case favorita, aleatorio, repetir
++    case playlist(String)
++    case abrirMusica
++}
++
++enum Mensaje: Codable, Sendable {
++    case estado(EstadoMac)
++    case portada(id: Int, jpeg: Data?)
++    case orden(Orden)
++}
++
++enum Enlace {
++    static let servicio = "_notchcontrol._tcp"
++    private static let maximo = 4_000_000
++
++    /// Conexión cifrada con el código que muestra el Mac: sin él, nadie más en el wifi puede entrar.
++    static func parametros(codigo: String) -> NWParameters {
++        let tls = NWProtocolTLS.Options()
++        let secreto = SymmetricKey(data: Data(limpiar(codigo).utf8))
++        let clave = Data(HMAC<SHA256>.authenticationCode(for: Data("notchcontrol-v1".utf8), using: secreto))
++        sec_protocol_options_add_pre_shared_key(tls.securityProtocolOptions, dispatch(clave), dispatch(Data("notchcontrol".utf8)))
++        sec_protocol_options_append_tls_ciphersuite(
++            tls.securityProtocolOptions, tls_ciphersuite_t(rawValue: UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256))!)
++        let tcp = NWProtocolTCP.Options()
++        tcp.enableKeepalive = true
++        tcp.keepaliveIdle = 5
++        tcp.noDelay = true
++        return NWParameters(tls: tls, tcp: tcp)
++    }
++
++    private static func dispatch(_ d: Data) -> dispatch_data_t {
++        d.withUnsafeBytes { DispatchData(bytes: $0) } as dispatch_data_t
++    }
++
++    /// Sin letras que se confunden (0/O, 1/I/L).
++    static func codigoNuevo() -> String {
++        let letras = Array("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
++        return String((0..<8).map { _ in letras.randomElement()! })
++    }
++    static func limpiar(_ s: String) -> String { s.uppercased().filter { $0.isLetter || $0.isNumber } }
++    static func legible(_ s: String) -> String { s.prefix(4) + "-" + s.dropFirst(4) }
++
++    // Cada mensaje va precedido de su tamaño (4 bytes).
++    static func enviar(_ m: Mensaje, por c: NWConnection) {
++        guard let cuerpo = try? JSONEncoder().encode(m) else { return }
++        var largo = UInt32(cuerpo.count).bigEndian
++        c.send(content: Data(bytes: &largo, count: 4) + cuerpo, completion: .contentProcessed { _ in })
++    }
++
++    static func recibir(de c: NWConnection, _ llego: @escaping @Sendable (Mensaje) -> Void) {
++        c.receive(minimumIncompleteLength: 4, maximumLength: 4) { cabeza, _, _, error in
++            guard error == nil, let cabeza, cabeza.count == 4 else { c.cancel(); return }
++            let largo = cabeza.reduce(0) { $0 << 8 | Int($1) }
++            guard largo > 0, largo <= maximo else { c.cancel(); return }
++            c.receive(minimumIncompleteLength: largo, maximumLength: largo) { cuerpo, _, _, error in
++                guard error == nil, let cuerpo, cuerpo.count == largo else { c.cancel(); return }
++                if let m = try? JSONDecoder().decode(Mensaje.self, from: cuerpo) { llego(m) }
++                recibir(de: c, llego)
++            }
++        }
++    }
++}
+diff --git a/NotchWidgets/Sources/MusicExtras.swift b/NotchWidgets/Sources/MusicExtras.swift
+index cbaecea..a1e84a9 100644
+--- a/NotchWidgets/Sources/MusicExtras.swift
++++ b/NotchWidgets/Sources/MusicExtras.swift
+@@ -181,6 +181,10 @@ final class MusicExtras: ObservableObject {
+         }
+     }
+ 
++    func play(playlist name: String) {
++        run("tell application \"Music\" to play user playlist \(Self.quoted(name))", ok: "Suena \(name)")
++    }
++
+     func loadAirPlay() {
+         guard canAsk else { return }
+         MusicModel.script("""

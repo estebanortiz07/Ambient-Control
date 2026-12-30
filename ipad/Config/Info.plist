@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Ambient</string>
+  <key>CFBundleDisplayName</key><string>Ambient</string>
+  <key>CFBundleDevelopmentRegion</key><string>$(DEVELOPMENT_LANGUAGE)</string>
+  <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+  <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+  <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>LSRequiresIPhoneOS</key><true/>
+  <key>UILaunchScreen</key><dict/>
+  <key>UIStatusBarHidden</key><true/>
+  <key>UIRequiresFullScreen</key><true/>
+  <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+  <key>UISupportedInterfaceOrientations</key>
+  <array>
+    <string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string>
+    <string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string>
+  </array>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Ambient usa Bluetooth para controlar las luces LED de tu cuarto.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Ambient busca tu Mac en el wifi para controlar la música que suena en él.</string>
+  <key>NSBonjourServices</key><array><string>_notchcontrol._tcp</string></array>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Ambient muestra tus recordatorios y te deja agregar y completar tareas.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Ambient muestra tu próximo evento.</string>
+</dict>
+</plist>
