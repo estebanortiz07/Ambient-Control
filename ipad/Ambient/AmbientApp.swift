@@ -69,14 +69,15 @@ struct Raiz: View {
             UIApplication.shared.isIdleTimerDisabled = true
             Demo.girar()
             luces.iniciar()
+            Mac.compartido.iniciar()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))
                 if minutos > 0, !nav.reposo, !nav.ajustes, !reloj.sonando,
                    Date.now.timeIntervalSince(nav.ultimoToque) > Double(minutos) * 60 { nav.descansar() }
             }
         }
-        .onChange(of: fase, initial: true) { _, f in
-            if f == .active { Mac.compartido.iniciar(); Task { await Agenda.compartida.leer() } }
+        .onChange(of: fase) { _, f in
+            if f == .active { Mac.compartido.reanudar(); Task { await Agenda.compartida.leer() } }
         }
         .onChange(of: nav.noche) { _, n in Pantalla.atenuar(n) }
     }

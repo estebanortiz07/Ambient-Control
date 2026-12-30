@@ -99,7 +99,7 @@ struct Fondo: View {
         if let color { UIColor(Color(hex: color)).getHue(&h, saturation: &sat, brightness: &l, alpha: &a) }
         // La luz blanca se ve como un gris azulado, no como un fondo blanco donde no se lee nada.
         if sat < 0.12 { h = 0.6; sat = 0.16 }
-        let fuerza = color == nil ? 0.8 : 0.72 + 0.28 * brillo
+        let fuerza = (color == nil ? 0.8 : 0.72 + 0.28 * brillo) * (sat < 0.2 ? 0.66 : 1)
         return Color(hue: (Double(h) + dh + 1).truncatingRemainder(dividingBy: 1), saturation: min(Double(sat) * s, 1), brightness: b * fuerza)
     }
 

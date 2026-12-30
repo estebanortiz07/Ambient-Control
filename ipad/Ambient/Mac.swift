@@ -47,6 +47,9 @@ final class Mac {
         buscador = b
     }
 
+    /// Al volver a la app: solo si la conexión se perdió.
+    func reanudar() { if conexion != .listo, conexion != .conectando { iniciar() } }
+
     private func conectar(_ destino: NWEndpoint) {
         guard enlace == nil else { return }
         if case .service(let n, _, _, _) = destino { nombre = n }

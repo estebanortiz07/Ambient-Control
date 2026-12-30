@@ -97,7 +97,7 @@ struct PiezaClima: View {
 }
 
 struct PiezaMusica: View {
-    var portada: CGFloat = 150
+    var portada: CGFloat = 184
     private let mac = Mac.compartido
     var body: some View {
         Group {
@@ -140,10 +140,10 @@ struct PiezaEscenas: View {
                     VStack(alignment: .leading) {
                         Image(systemName: e.icono).font(.system(size: 30, weight: .medium))
                         Spacer()
-                        Text(e.id).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
+                        Text(e.id).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65)
                     }
                     .foregroundStyle(activa ? .black : .white)
-                    .padding(15).llenar(.leading).contentShape(.rect)
+                    .padding(14).llenar(.leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .glassEffect(activa ? .regular.tint(.white.opacity(0.92)).interactive() : .clear.tint(.black.opacity(0.16)).interactive(), in: .rect(cornerRadius: 28, style: .continuous))
