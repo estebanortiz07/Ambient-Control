@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de luces</title>
+<style>
+:root{--luz:#ffb060}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#15171c;color:#f1efe9;font:18px/1.45 system-ui,sans-serif;padding:32px 20px}
+main{max-width:640px;margin:auto;display:grid;gap:24px}
+h1{font-size:30px;margin:0;border-left:8px solid var(--luz);padding-left:16px}
+h2{font-size:18px;margin:0 0 10px}
+#estado{margin:0;color:#c3c0b8}
+button{font:inherit;font-weight:600;min-height:56px;padding:0 20px;border:1px solid #454a55;border-radius:12px;background:#252932;color:inherit}
+button:disabled,input:disabled{opacity:.35}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#conectar{width:100%;background:#f1efe9;color:#15171c}
+.fila{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.colores{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.colores button{padding:0}
+input[type=range]{width:100%;height:44px;accent-color:var(--luz)}
+input[type=color]{width:100%;height:56px;margin-top:10px;border:0;background:none;padding:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#c3c0b8;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Prueba de luces</h1>
+<p id="estado" role="status">Sin conectar</p>
+<button id="conectar">Conectar las luces</button>
+<div class="fila"><button data-c id="on">Encender</button><button data-c id="off">Apagar</button></div>
+<section><h2>Color</h2><div class="colores" id="colores"></div>
+<input data-c type="color" id="color" value="#ffb060" aria-label="Elegir otro color"></section>
+<section><h2><label for="brillo">Brillo</label></h2><input data-c type="range" id="brillo" min="1" max="100" value="100"></section>
+<section><h2>¿Conecta pero no responde?</h2><button data-c id="modo">Cambiar a modo B</button></section>
+<details><summary>Registro técnico</summary><pre id="log"></pre></details>
+</main>
+<script>
+const SVC='0000fff0-0000-1000-8000-00805f9b34fb', CHR='0000fff3-0000-1000-8000-00805f9b34fb';
+const $=id=>document.getElementById(id);
+const MODOS={
+ A:{on:[126,4,4,240,0,1,255,0,239],off:[126,4,4,0,0,0,255,0,239],color:(r,g,b)=>[126,7,5,3,r,g,b,16,239],brillo:v=>[126,4,1,v,1,255,2,1,239]},
+ B:{on:[126,0,4,240,0,1,255,0,239],off:[126,0,4,0,0,0,255,0,239],color:(r,g,b)=>[126,0,5,3,r,g,b,0,239],brillo:v=>[126,0,1,v,255,0,255,0,239]}
+};
+let modo='A', ch=null, ocupado=false, cola=[];
+const log=t=>{$('log').textContent+=t+'\n'};
+const estado=t=>{$('estado').textContent=t;log(t)};
+const activar=si=>document.querySelectorAll('[data-c]').forEach(e=>e.disabled=!si);
+// Un envío a la vez; de cada tipo solo se conserva el pedido más reciente.
+async function enviar(tipo,bytes){
+  cola=cola.filter(x=>x.tipo!==tipo); cola.push({tipo,bytes});
+  if(ocupado) return;
+  ocupado=true;
+  while(cola.length&&ch){
+    const {bytes:b}=cola.shift(), datos=new Uint8Array(b);
+    try{
+      if(ch.properties&&ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(datos);
+      else await ch.writeValue(datos);
+      log('Enviado '+b.map(n=>n.toString(16).padStart(2,'0')).join(' '));
+    }catch(e){estado('No se pudo enviar: '+e.message)}
+  }
+  ocupado=false;
+}
+function pintar(hex){
+  document.documentElement.style.setProperty('--luz',hex); $('color').value=hex;
+  enviar('color',MODOS[modo].color(...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))));
+}
+for(const [n,h] of [['Rojo','#ff0000'],['Verde','#00ff00'],['Azul','#0000ff'],['Cálido','#ffb060'],['Morado','#a000ff'],['Blanco','#ffffff']]){
+  const b=document.createElement('button'); b.dataset.c=''; b.style.background=h; b.setAttribute('aria-label',n); b.onclick=()=>pintar(h); $('colores').append(b);
+}
+$('on').onclick=()=>enviar('poder',MODOS[modo].on);
+$('off').onclick=()=>enviar('poder',MODOS[modo].off);
+$('color').oninput=e=>pintar(e.target.value);
+$('brillo').oninput=e=>enviar('brillo',MODOS[modo].brillo(+e.target.value));
+$('modo').onclick=()=>{const otro=modo;modo=modo==='A'?'B':'A';$('modo').textContent='Cambiar a modo '+otro;estado('Usando modo '+modo+'. Prueba apagar y encender.')};
+$('conectar').onclick=async()=>{
+  $('conectar').disabled=true;
+  try{
+    estado('Elige BLEDOM en la lista');
+    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+    d.addEventListener('gattserverdisconnected',()=>{ch=null;cola=[];activar(false);$('conectar').disabled=false;estado('Se desconectó. Vuelve a conectar.')});
+    estado('Conectando con '+(d.name||'dispositivo')+'…');
+    const s=await (await d.gatt.connect()).getPrimaryService(SVC);
+    ch=await s.getCharacteristic(CHR);
+    activar(true); estado('Conectado a '+(d.name||'dispositivo'));
+  }catch(e){$('conectar').disabled=false;estado('No se pudo conectar: '+e.message)}
+};
+activar(false);
+if(!navigator.bluetooth){$('conectar').disabled=true;estado('Este navegador no tiene Bluetooth web. En el iPad, abre esta página en Bluefy.')}
+</script>
+</body>
+</html>
