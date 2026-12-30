@@ -2,92 +2,166 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prueba de luces</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi cuarto</title>
 <style>
-:root{--luz:#ffb060}
+:root{--luz:#7f8fb0;--pared:color-mix(in srgb,var(--luz) 20%,#1d2433);--hueco:color-mix(in srgb,var(--luz) 9%,#141a27);--texto:#f4f1ec;--suave:#c5cad6}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#15171c;color:#f1efe9;font:18px/1.45 system-ui,sans-serif;padding:32px 20px}
-main{max-width:640px;margin:auto;display:grid;gap:24px}
-h1{font-size:30px;margin:0;border-left:8px solid var(--luz);padding-left:16px}
-h2{font-size:18px;margin:0 0 10px}
-#estado{margin:0;color:#c3c0b8}
-button{font:inherit;font-weight:600;min-height:56px;padding:0 20px;border:1px solid #454a55;border-radius:12px;background:#252932;color:inherit}
-button:disabled,input:disabled{opacity:.35}
-button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#conectar{width:100%;background:#f1efe9;color:#15171c}
-.fila{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.colores{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
-.colores button{padding:0}
-input[type=range]{width:100%;height:44px;accent-color:var(--luz)}
-input[type=color]{width:100%;height:56px;margin-top:10px;border:0;background:none;padding:0}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#c3c0b8;margin:10px 0 0}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--pared);color:var(--texto);font:19px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:grid;grid-template-rows:1fr auto;transition:background-color .6s}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0 14px;min-height:48px;border-radius:24px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--texto);outline-offset:2px}
+a{color:inherit}
+main{display:grid;grid-template-columns:1.35fr 1fr;gap:48px;padding:44px 44px 36px;min-width:0}
+#hora{font-size:clamp(110px,21vw,250px);line-height:.86;font-weight:600;letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin:0 0 0 -.04em}
+#fecha{font-size:30px;margin:22px 0 28px}
+#fecha::first-letter{text-transform:uppercase}
+#temp{font-size:26px;font-weight:600;margin:0}
+#detalle{margin:2px 0 0;color:var(--suave)}
+#cambiar{margin-left:-14px;text-decoration:underline;text-underline-offset:4px;color:var(--suave)}
+form{display:flex;gap:8px;max-width:440px}
+input[type=text]{flex:1;min-width:0;min-height:52px;border:0;border-radius:26px;padding:0 20px;background:var(--hueco)}
+::placeholder{color:var(--suave);opacity:1}
+form button{background:var(--texto);color:#1d2433;font-weight:600;padding:0 20px}
+#lugares{display:grid;justify-items:start;margin-top:6px}
+.credito{font-size:14px;color:var(--suave)}
+#tareas{display:flex;flex-direction:column;min-width:0}
+h1{font-size:26px;margin:0 0 14px}
+ul{list-style:none;margin:14px 0 0;padding:0}
+li label{display:flex;gap:16px;align-items:center;min-height:54px;font-size:21px;overflow-wrap:anywhere}
+li input{appearance:none;-webkit-appearance:none;flex:none;width:28px;height:28px;margin:0;border:3px solid var(--suave);border-radius:50%}
+li input:checked{background:var(--texto);border-color:var(--texto)}
+li input:checked+span{text-decoration:line-through;color:var(--suave)}
+#vacio{color:var(--suave)}
+#quitar{align-self:flex-start;margin-left:-14px;text-decoration:underline;text-underline-offset:4px;color:var(--suave)}
+#duet{margin-top:auto;padding-top:20px}
+#duet a{display:inline-flex;align-items:center;min-height:48px}
+footer{position:sticky;bottom:0;background:var(--hueco);padding:0 44px max(22px,env(safe-area-inset-bottom))}
+#tira{height:12px;margin:0 -44px 20px;background:var(--luz);box-shadow:0 0 60px 8px var(--luz);transition:background-color .6s,box-shadow .6s,opacity .6s;opacity:calc(.3 + var(--b,1)*.7)}
+.apagada #tira{opacity:.12;box-shadow:none}
+.controles{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.controles button{min-height:58px;border-radius:29px;padding:0 22px;font-weight:600;background:var(--pared)}
+.controles button[aria-pressed=true]{background:var(--texto);color:#1d2433}
+#color{width:58px;height:58px;padding:0;border:0;border-radius:29px;background:none}
+#color::-webkit-color-swatch-wrapper{padding:0}
+#color::-webkit-color-swatch{border:3px solid var(--texto);border-radius:29px}
+#brillo{flex:1;min-width:150px;height:48px;accent-color:var(--texto)}
+.linea{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;margin-top:8px;color:var(--suave)}
+#conectar{background:var(--texto);color:#1d2433;font-weight:600;padding:0 22px}
+#modo{text-decoration:underline;text-underline-offset:4px}
+#noche{position:fixed;inset:0;border-radius:0;background:#000;color:#8a3f20;font-size:24vw;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.045em;width:100%;z-index:2}
+@media(max-width:820px){main{grid-template-columns:1fr;gap:40px;padding:32px 28px}footer{padding-inline:28px}#tira{margin-inline:-28px}#hora{font-size:25vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body>
+<body class="apagada">
 <main>
-<h1>Prueba de luces</h1>
-<p id="estado" role="status">Sin conectar</p>
-<button id="conectar">Conectar las luces</button>
-<div class="fila"><button data-c id="on">Encender</button><button data-c id="off">Apagar</button></div>
-<section><h2>Color</h2><div class="colores" id="colores"></div>
-<input data-c type="color" id="color" value="#ffb060" aria-label="Elegir otro color"></section>
-<section><h2><label for="brillo">Brillo</label></h2><input data-c type="range" id="brillo" min="1" max="100" value="100"></section>
-<section><h2>¿Conecta pero no responde?</h2><button data-c id="modo">Cambiar a modo B</button></section>
-<details><summary>Registro técnico</summary><pre id="log"></pre></details>
+<section aria-label="Hora y clima">
+<p id="hora"></p><p id="fecha"></p>
+<div id="clima" hidden><p id="temp"></p><p id="detalle"></p><button id="cambiar">Cambiar ciudad</button> <a class="credito" href="https://open-meteo.com/" target="_blank" rel="noopener">Datos de Open-Meteo</a></div>
+<form id="buscar" hidden><input type="text" id="ciudad" placeholder="Tu ciudad" aria-label="Tu ciudad" autocomplete="off" required><button>Buscar</button></form>
+<div id="lugares"></div><p id="aviso" role="status"></p>
+</section>
+<section id="tareas"><h1>Tareas</h1>
+<form id="nueva"><input type="text" id="texto" placeholder="Nueva tarea" aria-label="Nueva tarea" autocomplete="off" maxlength="140" required><button>Agregar</button></form>
+<p id="vacio">Escribe lo primero que quieras tener presente hoy.</p><ul id="lista"></ul><button id="quitar" hidden>Quitar las hechas</button>
+<p id="duet"><a href="https://claude.ai/duet" target="_blank" rel="noopener">Abrir Duet</a></p>
+</section>
 </main>
+<footer><div id="tira"></div>
+<div class="controles" role="group" aria-label="Luces">
+<button data-l id="poder" aria-pressed="false">Encender</button><span id="escenas" style="display:contents"></span>
+<input data-l type="color" id="color" value="#ffb060" aria-label="Color de las luces"><input data-l type="range" id="brillo" min="1" max="100" value="100" aria-label="Brillo de las luces"></div>
+<div class="linea"><span id="estado" role="status">Luces sin conectar</span><span><button id="reposo">Pantalla de noche</button><button data-l id="modo"></button><button id="conectar">Conectar las luces</button></span></div>
+</footer>
+<button id="noche" hidden aria-label="Volver al panel"></button>
 <script>
-const SVC='0000fff0-0000-1000-8000-00805f9b34fb', CHR='0000fff3-0000-1000-8000-00805f9b34fb';
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id), raiz=document.documentElement, crear=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
+const leer=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const guardar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+// Reloj
+function reloj(){const a=new Date(),h=a.toLocaleTimeString('es',{hour:'numeric',minute:'2-digit',hour12:false});
+  $('hora').textContent=$('noche').textContent=h;$('fecha').textContent=a.toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}
+reloj();setInterval(reloj,1000);
+
+// Pantalla siempre encendida, si el navegador lo permite
+const despierta=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
+despierta();document.addEventListener('click',despierta,{once:true});
+document.addEventListener('visibilitychange',()=>{despierta();if(!document.hidden)clima()});
+$('reposo').onclick=()=>$('noche').hidden=false;$('noche').onclick=()=>$('noche').hidden=true;
+
+// Clima
+const CIELO=[[0,'Despejado'],[2,'Parcialmente nublado'],[3,'Nublado'],[48,'Niebla'],[57,'Llovizna'],[67,'Lluvia'],[77,'Nieve'],[82,'Aguaceros'],[86,'Nieve'],[99,'Tormenta']];
+let lugar=leer('lugar',null);
+const pedir=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+async function clima(){
+  $('buscar').hidden=!!lugar;if(!lugar)return;
+  try{
+    const d=await pedir(`https://api.open-meteo.com/v1/forecast?latitude=${lugar.lat}&longitude=${lugar.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
+    const g=n=>Math.round(n)+'°',lluvia=d.daily.precipitation_probability_max[0];
+    $('temp').textContent=g(d.current.temperature_2m)+' en '+lugar.nombre;
+    $('detalle').textContent=CIELO.find(c=>d.current.weather_code<=c[0])[1]+', entre '+g(d.daily.temperature_2m_min[0])+' y '+g(d.daily.temperature_2m_max[0])+(lluvia==null?'':'. Probabilidad de lluvia: '+lluvia+' %');
+    $('clima').hidden=false;$('aviso').textContent='';
+  }catch{$('aviso').textContent='No se pudo actualizar el clima. Se intentará de nuevo en 15 minutos.'}
+}
+$('buscar').onsubmit=async e=>{e.preventDefault();$('lugares').replaceChildren();$('aviso').textContent='Buscando…';
+  try{const d=await pedir('https://geocoding-api.open-meteo.com/v1/search?count=5&language=es&name='+encodeURIComponent($('ciudad').value.trim()));
+    $('aviso').textContent=d.results?'':'No encontré esa ciudad. Revisa cómo está escrita.';
+    for(const r of d.results||[]){const b=crear('button',[r.name,r.admin1,r.country].filter(Boolean).join(', '));
+      b.onclick=()=>{lugar={nombre:r.name,lat:r.latitude,lon:r.longitude};guardar('lugar',lugar);$('lugares').replaceChildren();clima()};$('lugares').append(b)}
+  }catch{$('aviso').textContent='No se pudo buscar. Revisa la conexión a internet.'}};
+$('cambiar').onclick=()=>{$('clima').hidden=true;$('buscar').hidden=false;$('ciudad').focus()};
+clima();setInterval(clima,9e5);
+
+// Tareas: se guardan solo en este dispositivo
+let tareas=leer('tareas',[]);
+function mostrar(){guardar('tareas',tareas);$('vacio').hidden=tareas.length>0;$('quitar').hidden=!tareas.some(t=>t.hecha);
+  $('lista').replaceChildren(...tareas.map(t=>{const li=crear('li'),l=crear('label'),c=crear('input');c.type='checkbox';c.checked=t.hecha;c.onchange=()=>{t.hecha=c.checked;guardar('tareas',tareas);$('quitar').hidden=!tareas.some(x=>x.hecha)};l.append(c,crear('span',t.texto));li.append(l);return li}))}
+$('nueva').onsubmit=e=>{e.preventDefault();const x=$('texto').value.trim();if(x)tareas.push({texto:x,hecha:false});$('texto').value='';mostrar()};
+$('quitar').onclick=()=>{tareas=tareas.filter(t=>!t.hecha);mostrar()};mostrar();
+
+// Luces
+const SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff3-0000-1000-8000-00805f9b34fb';
 const MODOS={
  A:{on:[126,4,4,240,0,1,255,0,239],off:[126,4,4,0,0,0,255,0,239],color:(r,g,b)=>[126,7,5,3,r,g,b,16,239],brillo:v=>[126,4,1,v,1,255,2,1,239]},
  B:{on:[126,0,4,240,0,1,255,0,239],off:[126,0,4,0,0,0,255,0,239],color:(r,g,b)=>[126,0,5,3,r,g,b,0,239],brillo:v=>[126,0,1,v,255,0,255,0,239]}
 };
-let modo='A', ch=null, ocupado=false, cola=[];
-const log=t=>{$('log').textContent+=t+'\n'};
-const estado=t=>{$('estado').textContent=t;log(t)};
-const activar=si=>document.querySelectorAll('[data-c]').forEach(e=>e.disabled=!si);
-// Un envío a la vez; de cada tipo solo se conserva el pedido más reciente.
+const ESCENAS=[['Concentración','#ffffff',100],['Relajarme','#ff9a3c',55],['Película','#5a2bff',20],['Dormir','#ff4a00',6]];
+let modo=leer('modo','A'),ch=null,ocupado=false,cola=[],encendida=false,aparato=null;
+const estado=t=>$('estado').textContent=t;
+const activar=si=>{document.querySelectorAll('[data-l]').forEach(e=>e.disabled=!si);$('conectar').hidden=si;$('modo').hidden=!si};
 async function enviar(tipo,bytes){
-  cola=cola.filter(x=>x.tipo!==tipo); cola.push({tipo,bytes});
-  if(ocupado) return;
-  ocupado=true;
-  while(cola.length&&ch){
-    const {bytes:b}=cola.shift(), datos=new Uint8Array(b);
-    try{
-      if(ch.properties&&ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(datos);
-      else await ch.writeValue(datos);
-      log('Enviado '+b.map(n=>n.toString(16).padStart(2,'0')).join(' '));
-    }catch(e){estado('No se pudo enviar: '+e.message)}
-  }
-  ocupado=false;
-}
-function pintar(hex){
-  document.documentElement.style.setProperty('--luz',hex); $('color').value=hex;
-  enviar('color',MODOS[modo].color(...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))));
-}
-for(const [n,h] of [['Rojo','#ff0000'],['Verde','#00ff00'],['Azul','#0000ff'],['Cálido','#ffb060'],['Morado','#a000ff'],['Blanco','#ffffff']]){
-  const b=document.createElement('button'); b.dataset.c=''; b.style.background=h; b.setAttribute('aria-label',n); b.onclick=()=>pintar(h); $('colores').append(b);
-}
-$('on').onclick=()=>enviar('poder',MODOS[modo].on);
-$('off').onclick=()=>enviar('poder',MODOS[modo].off);
-$('color').oninput=e=>pintar(e.target.value);
-$('brillo').oninput=e=>enviar('brillo',MODOS[modo].brillo(+e.target.value));
-$('modo').onclick=()=>{const otro=modo;modo=modo==='A'?'B':'A';$('modo').textContent='Cambiar a modo '+otro;estado('Usando modo '+modo+'. Prueba apagar y encender.')};
-$('conectar').onclick=async()=>{
-  $('conectar').disabled=true;
-  try{
-    estado('Elige BLEDOM en la lista');
-    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
-    d.addEventListener('gattserverdisconnected',()=>{ch=null;cola=[];activar(false);$('conectar').disabled=false;estado('Se desconectó. Vuelve a conectar.')});
-    estado('Conectando con '+(d.name||'dispositivo')+'…');
-    const s=await (await d.gatt.connect()).getPrimaryService(SVC);
-    ch=await s.getCharacteristic(CHR);
-    activar(true); estado('Conectado a '+(d.name||'dispositivo'));
-  }catch(e){$('conectar').disabled=false;estado('No se pudo conectar: '+e.message)}
-};
+  cola=cola.filter(x=>x.tipo!==tipo);cola.push({tipo,bytes});if(ocupado)return;ocupado=true;
+  while(cola.length&&ch){const datos=new Uint8Array(cola.shift().bytes);
+    try{if(ch.properties?.writeWithoutResponse&&ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(datos);else await ch.writeValue(datos)}
+    catch(e){estado('Las luces no recibieron la orden: '+e.message)}}
+  ocupado=false}
+function poder(si){encendida=si;document.body.classList.toggle('apagada',!si);$('poder').textContent=si?'Apagar':'Encender';$('poder').setAttribute('aria-pressed',si);
+  raiz.style.setProperty('--luz',si?$('color').value:'#7f8fb0');enviar('poder',MODOS[modo][si?'on':'off'])}
+function pintar(hex){$('color').value=hex;raiz.style.setProperty('--luz',hex);enviar('color',MODOS[modo].color(...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))))}
+function brillo(v){$('brillo').value=v;raiz.style.setProperty('--b',v/100);enviar('brillo',MODOS[modo].brillo(v))}
+const marcar=n=>document.querySelectorAll('#escenas button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===n));
+for(const [n,c,v] of ESCENAS){const b=crear('button',n);b.dataset.l='';b.onclick=()=>{if(!encendida)poder(true);pintar(c);brillo(v);marcar(n);if(n==='Dormir')$('noche').hidden=false};$('escenas').append(b)}
+marcar();
+$('poder').onclick=()=>{poder(!encendida);if(!encendida)marcar()};
+$('color').oninput=e=>{if(!encendida)poder(true);pintar(e.target.value);marcar()};
+$('brillo').oninput=e=>{if(!encendida)poder(true);brillo(+e.target.value);marcar()};
+const nombreModo=()=>$('modo').textContent='¿No responden? Usar modo '+(modo==='A'?'B':'A');nombreModo();
+$('modo').onclick=()=>{modo=modo==='A'?'B':'A';guardar('modo',modo);nombreModo();estado('Usando modo '+modo+'. Prueba una escena.')};
+async function unir(d){
+  if(aparato!==d){aparato=d;d.addEventListener('gattserverdisconnected',async()=>{ch=null;cola=[];activar(false);estado('Luces desconectadas. Reintentando…');
+    await new Promise(r=>setTimeout(r,2000));try{await unir(d)}catch{estado('Luces desconectadas')}})}
+  const s=await(await d.gatt.connect()).getPrimaryService(SVC);ch=await s.getCharacteristic(CHR);activar(true);estado('Luces conectadas')}
+$('conectar').onclick=async()=>{$('conectar').disabled=true;
+  try{estado('Elige BLEDOM en la lista');const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});estado('Conectando…');await unir(d)}
+  catch(e){estado('No se pudo conectar. Cierra Lotus Lantern e inténtalo otra vez. ('+(e.message||e)+')')}
+  $('conectar').disabled=false};
 activar(false);
-if(!navigator.bluetooth){$('conectar').disabled=true;estado('Este navegador no tiene Bluetooth web. En el iPad, abre esta página en Bluefy.')}
+if(!navigator.bluetooth){$('conectar').hidden=true;estado('Para controlar las luces, abre esta página en Bluefy.')}
+else navigator.bluetooth.getDevices?.().then(l=>{const d=l.find(x=>/BLEDOM/i.test(x.name||''));if(d&&!ch)return unir(d)}).catch(()=>{});
 </script>
 </body>
 </html>
