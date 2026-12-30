@@ -7,6 +7,7 @@ import UserNotifications
 enum Demo {
     static let activa = UserDefaults.standard.bool(forKey: "demo")
     static let pagina = UserDefaults.standard.string(forKey: "pagina") ?? ""
+    static let ciudad = activa ? UserDefaults.standard.string(forKey: "ciudad") ?? "" : ""
     static let escena = min(max(UserDefaults.standard.integer(forKey: "escena"), 0), 3)
     /// `-horizontal YES`: para capturas en el simulador.
     @MainActor static func girar() {

@@ -12,6 +12,7 @@ struct AmbientApp: App {
     }
 }
 
+enum Ajuste: Hashable { case ciudad }
 enum Pagina: String, CaseIterable { case inicio, musica, luces, tareas, tiempo }
 
 @MainActor @Observable
@@ -21,9 +22,12 @@ final class Navegacion {
     var reposo = Demo.pagina == "reposo" || Demo.pagina == "noche"
     /// De noche el reposo es negro, con la hora en un rojo tenue.
     var noche = Demo.pagina == "noche"
-    var ajustes = Demo.pagina == "ajustes"
+    var ajustes = Demo.pagina == "ajustes" || Demo.pagina == "ciudad"
+    /// Lo que hay abierto dentro de Ajustes.
+    var ruta: [Ajuste] = Demo.pagina == "ciudad" ? [.ciudad] : []
     @ObservationIgnored var ultimoToque = Date.now
 
+    func elegirCiudad() { ruta = [.ciudad]; ajustes = true }
     func descansar(noche: Bool = false) { withAnimation(.smooth(duration: 0.7)) { self.noche = noche; reposo = true } }
     func despertar() { ultimoToque = .now; withAnimation(.smooth(duration: 0.45)) { reposo = false; noche = false } }
 }
@@ -62,7 +66,7 @@ struct Raiz: View {
         .ignoresSafeArea()
         .fontDesign(.rounded)
         .background(VigiaDeToques { nav.ultimoToque = .now })
-        .sheet(isPresented: $nav.ajustes) { Ajustes() }
+        .sheet(isPresented: $nav.ajustes, onDismiss: { nav.ruta = [] }) { Ajustes() }
         .task { await Agenda.compartida.iniciar() }
         .task { await Clima.compartido.mantener() }
         .task {

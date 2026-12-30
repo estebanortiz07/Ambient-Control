@@ -39,42 +39,27 @@ struct Inicio: View {
 struct PiezaReloj: View {
     var body: some View {
         Button { Navegacion.compartida.descansar() } label: {
-            TimelineView(.periodic(from: .now, by: 1)) { t in
-                Canvas { c, tam in dibujar(&c, tam, t.date) }.padding(16)
+            TimelineView(.everyMinute) { t in
+                VStack(spacing: 0) {
+                    Text(t.date, format: .dateTime.weekday(.wide)).font(.headline)
+                    Text(t.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                        .font(.system(size: 88, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(t.date, format: .dateTime.day().month(.wide)).font(.subheadline.weight(.semibold)).opacity(0.8)
+                }
+                .lineLimit(1).minimumScaleFactor(0.5)
             }
-            .llenar().contentShape(.rect)
+            .padding(18).llenar().contentShape(.rect)
         }
         .buttonStyle(.plain).cristal()
         .accessibilityLabel(Text(Date.now, style: .time))
-    }
-
-    private func dibujar(_ c: inout GraphicsContext, _ tam: CGSize, _ f: Date) {
-        let r = min(tam.width, tam.height) / 2, m = CGPoint(x: tam.width / 2, y: tam.height / 2)
-        func punto(_ vuelta: Double, _ d: Double) -> CGPoint {
-            CGPoint(x: m.x + sin(vuelta * 2 * .pi) * d, y: m.y - cos(vuelta * 2 * .pi) * d)
-        }
-        for i in 0..<60 {
-            var p = Path(); p.move(to: punto(Double(i) / 60, r)); p.addLine(to: punto(Double(i) / 60, r - (i % 5 == 0 ? 8 : 4)))
-            c.stroke(p, with: .color(.white.opacity(i % 5 == 0 ? 0.9 : 0.35)), style: .init(lineWidth: i % 5 == 0 ? 2.5 : 1.5, lineCap: .round))
-        }
-        for h in 1...12 {
-            c.draw(Text("\(h)").font(.system(size: r * 0.21, weight: .semibold, design: .rounded)).foregroundStyle(.white), at: punto(Double(h) / 12, r * 0.73))
-        }
-        let k = Calendar.current.dateComponents([.hour, .minute, .second], from: f)
-        let s = Double(k.second ?? 0), min = Double(k.minute ?? 0) + s / 60, h = Double(k.hour ?? 0) + min / 60
-        func aguja(_ v: Double, _ largo: Double, _ ancho: Double, _ color: Color, cola: Double = 0) {
-            var p = Path(); p.move(to: punto(v, -cola)); p.addLine(to: punto(v, largo))
-            c.stroke(p, with: .color(color), style: .init(lineWidth: ancho, lineCap: .round))
-        }
-        aguja(h / 12, r * 0.46, 6, .white); aguja(min / 60, r * 0.76, 5, .white); aguja(s / 60, r * 0.84, 2, .orange, cola: r * 0.16)
-        c.fill(Path(ellipseIn: CGRect(x: m.x - 4.5, y: m.y - 4.5, width: 9, height: 9)), with: .color(.orange))
     }
 }
 
 struct PiezaClima: View {
     private let c = Clima.compartido
     var body: some View {
-        Button { Navegacion.compartida.ajustes = true } label: {
+        Button { Navegacion.compartida.elegirCiudad() } label: {
             VStack(alignment: .leading, spacing: 2) {
                 if let g = c.grados, let l = c.lugar {
                     Text(l.nombre).font(.headline)

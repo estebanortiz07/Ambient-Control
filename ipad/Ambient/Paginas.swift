@@ -358,14 +358,12 @@ struct Ajustes: View {
     private let mac = Mac.compartido, clima = Clima.compartido
     @Bindable private var luces = Luces.compartida
     @State private var codigo = Mac.compartido.codigo
-    @State private var ciudad = ""
-    @State private var lugares: [Lugar] = []
-    @State private var aviso = ""
+    @Bindable private var nav = Navegacion.compartida
     @AppStorage("reposo.minutos") private var minutos = 3
     @Environment(\.dismiss) private var cerrar
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $nav.ruta) {
             Form {
                 Section {
                     HStack {
@@ -375,12 +373,7 @@ struct Ajustes: View {
                     LabeledContent("Estado", value: estadoMac)
                 } header: { Text("Mac") } footer: { Text("En tu Mac, abre el menú de NotchWidgets y activa «Control desde el iPad» para ver el código.") }
                 Section {
-                    LabeledContent("Ciudad", value: clima.lugar?.nombre ?? "Sin elegir")
-                    TextField("Buscar ciudad", text: $ciudad).onSubmit(buscar)
-                    if !aviso.isEmpty { Text(aviso).foregroundStyle(.secondary) }
-                    ForEach(lugares) { l in
-                        Button { clima.elegir(l); lugares = []; ciudad = "" } label: { VStack(alignment: .leading) { Text(l.nombre); Text(l.detalle).font(.footnote).foregroundStyle(.secondary) } }
-                    }
+                    NavigationLink(value: Ajuste.ciudad) { LabeledContent("Ciudad", value: clima.lugar?.nombre ?? "Elegir") }
                 } header: { Text("Clima") } footer: { Text("Datos de [Open-Meteo](https://open-meteo.com/).") }
                 Section {
                     LabeledContent("Estado", value: luces.resumen)
@@ -395,6 +388,7 @@ struct Ajustes: View {
             }
             .navigationTitle("Ajustes").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { cerrar() } } }
+            .navigationDestination(for: Ajuste.self) { _ in ElegirCiudad() }
         }
         .preferredColorScheme(.dark)
     }
@@ -408,12 +402,52 @@ struct Ajustes: View {
         case .codigoIncorrecto: "Código incorrecto"
         }
     }
+}
 
-    private func buscar() {
-        aviso = "Buscando…"
-        Task {
-            do { lugares = try await Clima.buscar(ciudad); aviso = lugares.isEmpty ? "No encontré esa ciudad" : "" }
-            catch { aviso = "No se pudo buscar. Revisa la conexión." }
+/// Busca mientras escribes. Los resultados salen arriba, donde el teclado no los tapa.
+struct ElegirCiudad: View {
+    @State private var texto = Demo.ciudad
+    @State private var lugares: [Lugar] = []
+    @State private var aviso = ""
+    @FocusState private var escribiendo: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Nombre de la ciudad", text: $texto).focused($escribiendo).autocorrectionDisabled().submitLabel(.search)
+            }
+            if !aviso.isEmpty { Text(aviso).foregroundStyle(.secondary) }
+            if !lugares.isEmpty {
+                Section("Toca la tuya") {
+                    ForEach(lugares) { l in
+                        Button { Clima.compartido.elegir(l); Navegacion.compartida.ajustes = false } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(l.nombre).font(.body.weight(.semibold)).foregroundStyle(.white)
+                                Text(l.detalle).font(.footnote).foregroundStyle(.white.opacity(0.65))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Ciudad").navigationBarTitleDisplayMode(.inline)
+        .onAppear { escribiendo = true }
+        .task(id: texto) { await buscar() }
+    }
+
+    private func buscar() async {
+        // Solo el nombre: el buscador no entiende «Bogotá, Colombia».
+        let nombre = (texto.split(separator: ",").first ?? "").trimmingCharacters(in: .whitespaces)
+        guard nombre.count > 1 else { lugares = []; aviso = ""; return }
+        do {
+            try await Task.sleep(for: .milliseconds(300))
+            let r = try await Clima.buscar(nombre)
+            guard !Task.isCancelled else { return }
+            lugares = r; aviso = r.isEmpty ? "No encontré esa ciudad" : ""
+        } catch {
+            guard !Task.isCancelled else { return }
+            lugares = []; aviso = "No se pudo buscar. Revisa la conexión."
         }
     }
 }
