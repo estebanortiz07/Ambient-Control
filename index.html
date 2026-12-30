@@ -48,7 +48,7 @@ footer{position:sticky;bottom:0;background:var(--hueco);padding:0 44px max(22px,
 #color::-webkit-color-swatch-wrapper{padding:0}
 #color::-webkit-color-swatch{border:3px solid var(--texto);border-radius:29px}
 #brillo{flex:1;min-width:150px;height:48px;accent-color:var(--texto)}
-.linea{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;margin-top:8px;color:var(--suave)}
+.linea{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;min-height:48px;margin-top:8px;color:var(--suave)}
 #conectar{background:var(--texto);color:#1d2433;font-weight:600;padding:0 22px}
 #modo{text-decoration:underline;text-underline-offset:4px}
 #noche{position:fixed;inset:0;border-radius:0;background:#000;color:#8a3f20;font-size:24vw;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.045em;width:100%;z-index:2}
@@ -74,7 +74,7 @@ footer{position:sticky;bottom:0;background:var(--hueco);padding:0 44px max(22px,
 <div class="controles" role="group" aria-label="Luces">
 <button data-l id="poder" aria-pressed="false">Encender</button><span id="escenas" style="display:contents"></span>
 <input data-l type="color" id="color" value="#ffb060" aria-label="Color de las luces"><input data-l type="range" id="brillo" min="1" max="100" value="100" aria-label="Brillo de las luces"></div>
-<div class="linea"><span id="estado" role="status">Luces sin conectar</span><span><button id="reposo">Pantalla de noche</button><button data-l id="modo"></button><button id="conectar">Conectar las luces</button></span></div>
+<div class="linea"><span id="estado" role="status">Luces sin conectar</span><span><button id="completa">Pantalla completa</button><button id="reposo">Pantalla de noche</button><button data-l id="modo"></button><button id="conectar">Conectar las luces</button></span></div>
 </footer>
 <button id="noche" hidden aria-label="Volver al panel"></button>
 <script>
@@ -92,6 +92,13 @@ const despierta=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').c
 despierta();document.addEventListener('click',despierta,{once:true});
 document.addEventListener('visibilitychange',()=>{despierta();if(!document.hidden)clima()});
 $('reposo').onclick=()=>$('noche').hidden=false;$('noche').onclick=()=>$('noche').hidden=true;
+
+// Pantalla completa: si el navegador no la permite desde la página, se usa la suya
+const enCompleta=()=>document.fullscreenElement||document.webkitFullscreenElement;
+$('completa').onclick=async()=>{const abrir=raiz.requestFullscreen||raiz.webkitRequestFullscreen;
+  try{if(!abrir)throw 0;await abrir.call(raiz);await new Promise(r=>setTimeout(r,800));if(!enCompleta())throw 0}
+  catch{$('estado').textContent='Actívala desde el menú de Bluefy: busca Full screen'}};
+for(const e of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>$('completa').hidden=!!enCompleta());
 
 // Clima
 const CIELO=[[0,'Despejado'],[2,'Parcialmente nublado'],[3,'Nublado'],[48,'Niebla'],[57,'Llovizna'],[67,'Lluvia'],[77,'Nieve'],[82,'Aguaceros'],[86,'Nieve'],[99,'Tormenta']];
