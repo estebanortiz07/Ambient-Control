@@ -67,6 +67,7 @@ struct Raiz: View {
         .task { await Clima.compartido.mantener() }
         .task {
             UIApplication.shared.isIdleTimerDisabled = true
+            Demo.girar()
             luces.iniciar()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))

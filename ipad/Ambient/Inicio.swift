@@ -20,13 +20,13 @@ struct Inicio: View {
                         }
                     }
                 } else {
-                    let h = (g.size.height - e * 4) / 5
+                    let h = g.size.height - e * 4
                     VStack(spacing: e) {
-                        HStack(spacing: e) { PiezaReloj(); PiezaClima() }.frame(height: h)
-                        PiezaMusica().frame(height: h * 1.6)
-                        PiezaLuces().frame(height: h * 0.8)
-                        PiezaEscenas().frame(height: h * 0.8)
-                        PiezaTareas().frame(height: h * 0.8)
+                        HStack(spacing: e) { PiezaReloj(); PiezaClima() }.frame(height: h * 0.192)
+                        PiezaMusica(portada: 104).frame(height: h * 0.342)
+                        PiezaLuces().frame(height: h * 0.186)
+                        PiezaEscenas().frame(height: h * 0.12)
+                        PiezaTareas(filas: 2).frame(height: h * 0.16)
                     }
                 }
             }
@@ -34,7 +34,7 @@ struct Inicio: View {
     }
 }
 
-private func ir(_ p: Pagina) { withAnimation(.snappy(duration: 0.35)) { Navegacion.compartida.pagina = p } }
+@MainActor private func ir(_ p: Pagina) { withAnimation(.snappy(duration: 0.35)) { Navegacion.compartida.pagina = p } }
 
 struct PiezaReloj: View {
     var body: some View {
@@ -97,6 +97,7 @@ struct PiezaClima: View {
 }
 
 struct PiezaMusica: View {
+    var portada: CGFloat = 150
     private let mac = Mac.compartido
     var body: some View {
         Group {
@@ -104,7 +105,7 @@ struct PiezaMusica: View {
                 VStack(spacing: 14) {
                     Button { ir(.musica) } label: {
                         HStack(spacing: 18) {
-                            Portada(radio: 20).frame(width: 150, height: 150)
+                            Portada(radio: 20).frame(width: portada, height: portada)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(mac.estado.titulo).font(.title2.weight(.bold)).lineLimit(3)
                                 Text(mac.estado.artista).font(.title3).opacity(0.8).lineLimit(1)
@@ -189,6 +190,7 @@ extension Luces {
 }
 
 struct PiezaTareas: View {
+    var filas = 3
     private let a = Agenda.compartida
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -202,7 +204,7 @@ struct PiezaTareas: View {
             if a.tareas.isEmpty {
                 Text(a.permiso == false ? "Permite Recordatorios en Ajustes para ver tus tareas" : "Nada pendiente").opacity(0.8)
             }
-            ForEach(a.tareas.prefix(3)) { FilaTarea(tarea: $0) }
+            ForEach(a.tareas.prefix(filas)) { FilaTarea(tarea: $0) }
             Spacer(minLength: 0)
         }
         .padding(20).llenar(.topLeading).cristal()

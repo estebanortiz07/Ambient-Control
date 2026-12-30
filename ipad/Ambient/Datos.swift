@@ -8,6 +8,11 @@ enum Demo {
     static let activa = UserDefaults.standard.bool(forKey: "demo")
     static let pagina = UserDefaults.standard.string(forKey: "pagina") ?? ""
     static let escena = min(max(UserDefaults.standard.integer(forKey: "escena"), 0), 3)
+    /// `-horizontal YES`: para capturas en el simulador.
+    @MainActor static func girar() {
+        guard activa, UserDefaults.standard.bool(forKey: "horizontal") else { return }
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+    }
     @MainActor static func portada() -> UIImage {
         let t = CGSize(width: 600, height: 600)
         return UIGraphicsImageRenderer(size: t).image { c in
@@ -31,9 +36,11 @@ final class Clima {
     static let compartido = Clima()
     private(set) var lugar: Lugar?
     private(set) var grados: Int?
-    private(set) var minima = 0, maxima = 0
+    private(set) var minima = 0
+    private(set) var maxima = 0
     private(set) var lluvia: Int?
-    private(set) var texto = "", icono = "cloud.fill"
+    private(set) var texto = ""
+    private(set) var icono = "cloud.fill"
     private(set) var fallo = false
 
     init() {
